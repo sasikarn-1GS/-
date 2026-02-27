@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมสร้างห่วงโซ่อาหารมหาสนุก</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(135deg, #ecfeff 0%, #f0fdf4 100%);
+            min-height: 100vh;
+        }
+
+        .drop-zone {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px dashed #cbd5e1;
+            position: relative;
+        }
+
+        .drop-zone.active {
+            border-color: #059669;
+            background-color: #ecfdf5;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+
+        .organism-card {
+            cursor: grab;
+            transition: all 0.2s;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .organism-card:active {
+            cursor: grabbing;
+        }
+
+        .arrow-path {
+            color: #10b981;
+            font-size: 1.5rem;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1));
+        }
+
+        .scroll-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        .scroll-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        @keyframes pulse-green {
+            0%, 100% { border-color: #10b981; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { border-color: #34d399; box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        }
+
+        .correct-slot {
+            animation: pulse-green 2s infinite;
+            border-style: solid !important;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <div class="max-w-6xl mx-auto bg-white rounded-[2rem] shadow-2xl overflow-hidden border-8 border-green-50">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-500 p-6 text-white text-center relative">
+            <h1 class="text-3xl font-bold mb-1">🌿 อาณาจักรห่วงโซ่อาหาร</h1>
+            <p class="text-emerald-50 opacity-90">ลากสิ่งมีชีวิตมาสร้างเส้นทางการกินเพื่อถ่ายทอดพลังงาน!</p>
+            <div class="absolute top-4 right-4 bg-white/20 px-3 py-1 rounded-full text-xs">วิทยาศาสตร์ ป.5</div>
+        </div>
+
+        <div class="p-4 md:p-8">
+            <!-- Game Board -->
+            <div class="bg-slate-50 rounded-[1.5rem] p-6 mb-8 border-2 border-slate-100">
+                <div class="flex flex-wrap md:flex-nowrap justify-center items-center gap-2 md:gap-4" id="game-board">
+                    <!-- Slot 0 -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] font-bold text-emerald-600 mb-1 uppercase tracking-wider">ผู้ผลิต</span>
+                        <div id="slot-0" class="drop-zone w-28 h-28 md:w-36 md:h-36 rounded-2xl flex items-center justify-center bg-white shadow-sm" data-index="0">
+                            <span class="text-slate-300 text-[10px] text-center px-2 italic">ลากพืชวางที่นี่</span>
+                        </div>
+                    </div>
+
+                    <div class="arrow-path">➔</div>
+
+                    <!-- Slot 1 -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] font-bold text-orange-500 mb-1 uppercase tracking-wider">ผู้บริโภค 1</span>
+                        <div id="slot-1" class="drop-zone w-28 h-28 md:w-36 md:h-36 rounded-2xl flex items-center justify-center bg-white shadow-sm" data-index="1">
+                            <span class="text-slate-300 text-[10px] text-center px-2 italic">ผู้กินพืช</span>
+                        </div>
+                    </div>
+
+                    <div class="arrow-path">➔</div>
+
+                    <!-- Slot 2 -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] font-bold text-rose-500 mb-1 uppercase tracking-wider">ผู้บริโภค 2</span>
+                        <div id="slot-2" class="drop-zone w-28 h-28 md:w-36 md:h-36 rounded-2xl flex items-center justify-center bg-white shadow-sm" data-index="2">
+                            <span class="text-slate-300 text-[10px] text-center px-2 italic">ผู้กินสัตว์</span>
+                        </div>
+                    </div>
+
+                    <div class="arrow-path opacity-40" id="arrow-3">➔</div>
+
+                    <!-- Slot 3 (Optional for 3 levels) -->
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] font-bold text-rose-800 mb-1 uppercase tracking-wider">ผู้บริโภค 3 (ถ้ามี)</span>
+                        <div id="slot-3" class="drop-zone w-28 h-28 md:w-36 md:h-36 rounded-2xl flex items-center justify-center bg-white shadow-sm" data-index="3">
+                            <span class="text-slate-300 text-[10px] text-center px-2 italic">ผู้ล่าลำดับสุดท้าย</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-center text-slate-400 text-xs mt-4 italic">* สามารถสร้างห่วงโซ่แบบ 3 ลำดับ หรือ 4 ลำดับก็ได้</p>
+            </div>
+
+            <!-- Organism Bank -->
+            <div class="relative">
+                <div class="flex justify-between items-center mb-3 px-2">
+                    <h3 class="text-sm font-bold text-slate-600">คลังสิ่งมีชีวิต (ลากจากที่นี่)</h3>
+                    <div class="flex gap-2">
+                        <button onclick="filterBank('all')" class="text-[10px] bg-slate-200 px-2 py-1 rounded">ทั้งหมด</button>
+                        <button onclick="filterBank('plant')" class="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-1 rounded">พืช</button>
+                        <button onclick="filterBank('animal')" class="text-[10px] bg-orange-100 text-orange-700 px-2 py-1 rounded">สัตว์</button>
+                    </div>
+                </div>
+                <div id="bank" class="flex flex-wrap justify-center gap-3 p-4 bg-white border-2 border-dashed border-slate-200 rounded-2xl max-h-64 overflow-y-auto scroll-container">
+                    <!-- Cards generated by JS -->
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="mt-8 flex flex-col sm:flex-row justify-center gap-4">
+                <button id="checkBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-12 rounded-2xl shadow-lg transition transform hover:-translate-y-1 active:scale-95 flex items-center justify-center gap-2">
+                    <span>🔍</span> ตรวจสอบความถูกต้อง
+                </button>
+                <button id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 px-8 rounded-2xl transition active:scale-95">
+                    ล้างกระดาน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="modal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center shadow-2xl">
+            <div id="modal-icon" class="text-7xl mb-4"></div>
+            <h2 id="modal-title" class="text-2xl font-bold mb-2 text-slate-800"></h2>
+            <p id="modal-text" class="text-slate-600 mb-8"></p>
+            <button id="closeModal" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-xl w-full">เข้าใจแล้ว</button>
+        </div>
+    </div>
+
+    <script>
+        const organisms = [
+            { id: 'algae', name: 'สาหร่าย', type: 'plant', emoji: '🌿' },
+            { id: 'water_convolvulus', name: 'ผักบุ้ง', type: 'plant', emoji: '🌱' },
+            { id: 'small_fish', name: 'ปลาขนาดเล็ก', type: 'animal', emoji: '🐟' },
+            { id: 'duck', name: 'เป็ด', type: 'animal', emoji: '🦆' },
+            { id: 'chicken', name: 'ไก่', type: 'animal', emoji: '🐓' },
+            { id: 'grass', name: 'หญ้า', type: 'plant', emoji: '🌾' },
+            { id: 'rice', name: 'ข้าว', type: 'plant', emoji: '🌾' },
+            { id: 'human', name: 'มนุษย์', type: 'animal', emoji: '🧑' },
+            { id: 'snake', name: 'งู', type: 'animal', emoji: '🐍' },
+            { id: 'bird', name: 'นก', type: 'animal', emoji: '🐦' },
+            { id: 'crocodile', name: 'จระเข้', type: 'animal', emoji: '🐊' },
+            { id: 'eagle_1', name: 'นกอินทรี', type: 'animal', emoji: '🦅' },
+            { id: 'hawk', name: 'เหยี่ยว', type: 'animal', emoji: '🦅' },
+            { id: 'frog', name: 'กบ', type: 'animal', emoji: '🐸' },
+            { id: 'grasshopper', name: 'ตั๊กแตน', type: 'animal', emoji: '🦗' },
+            { id: 'rabbit', name: 'กระต่าย', type: 'animal', emoji: '🐰' },
+            { id: 'buffalo', name: 'ควาย', type: 'animal', emoji: '🐃' },
+            { id: 'shell', name: 'หอย', type: 'animal', emoji: '🐚' },
+            { id: 'plankton', name: 'แพลงก์ตอน', type: 'plant', emoji: '🦠' },
+            { id: 'rat', name: 'หนู', type: 'animal', emoji: '🐀' },
+            { id: 'worm', name: 'หนอน', type: 'animal', emoji: '🐛' },
+            { id: 'wolf', name: 'หมาป่า', type: 'animal', emoji: '🐺' },
+            { id: 'deer', name: 'กวาง', type: 'animal', emoji: '🦌' },
+            { id: 'shark', name: 'ปลาฉลาม', type: 'animal', emoji: '🦈' },
+            { id: 'lion', name: 'สิงโต', type: 'animal', emoji: '🦁' },
+            { id: 'zebra', name: 'ม้าลาย', type: 'animal', emoji: '🦓' },
+            { id: 'leopard', name: 'เสือดาว', type: 'animal', emoji: '🐆' },
+            { id: 'egret', name: 'นกกระยาง', type: 'animal', emoji: '🦢' },
+            { id: 'cricket', name: 'จิ้งหรีด', type: 'animal', emoji: '🦗' },
+            { id: 'tiger', name: 'เสือ', type: 'animal', emoji: '🐅' },
+            { id: 'goat', name: 'แพะ', type: 'animal', emoji: '🐐' },
+            { id: 'dragonfly', name: 'แมลงปอ', type: 'animal', emoji: '🚁' },
+            { id: 'bug', name: 'แมลง', type: 'animal', emoji: '🐞' },
+            { id: 'banana', name: 'กล้วย', type: 'plant', emoji: '🍌' },
+            { id: 'elephant', name: 'ช้าง', type: 'animal', emoji: '🐘' },
+            { id: 'dog', name: 'สุนัข', type: 'animal', emoji: '🐕' },
+            { id: 'cat', name: 'แมว', type: 'animal', emoji: '🐈' }
+        ];
+
+        // Dietary Logic (Simplified for Elementary level)
+        const canEat = (predator, prey) => {
+            const p = predator.id;
+            const y = prey.id;
+            
+            // Group logic
+            const isInsect = ['grasshopper', 'worm', 'cricket', 'bug', 'dragonfly', 'plankton'].includes(y);
+            const isSmallAnimal = ['small_fish', 'frog', 'rat', 'bird', 'chicken', 'duck', 'rabbit', 'shell'].includes(y);
+            const isLargeAnimal = ['deer', 'buffalo', 'zebra', 'goat', 'pig', 'elephant'].includes(y);
+            const isPlant = organisms.find(o => o.id === y).type === 'plant';
+
+            // Specific rules
+            if (p === 'grasshopper' || p === 'worm' || p === 'cricket' || p === 'rabbit' || p === 'buffalo' || p === 'deer' || p === 'zebra' || p === 'goat' || p === 'elephant' || p === 'snail') {
+                return isPlant;
+            }
+            if (p === 'frog') return isInsect;
+            if (p === 'bird' || p === 'chicken' || p === 'duck') return isInsect || isPlant;
+            if (p === 'snake') return isSmallAnimal || isInsect;
+            if (p === 'human') return isPlant || isSmallAnimal || isLargeAnimal;
+            if (p === 'tiger' || p === 'lion' || p === 'leopard' || p === 'wolf') return isLargeAnimal || isSmallAnimal;
+            if (p === 'eagle_1' || p === 'hawk') return isSmallAnimal || y === 'snake';
+            if (p === 'crocodile') return isSmallAnimal || isLargeAnimal || y === 'human';
+            if (p === 'shark') return y === 'small_fish' || y === 'human';
+            if (p === 'cat' || p === 'dog') return isSmallAnimal || isInsect;
+            if (p === 'egret') return isSmallAnimal || isInsect;
+            if (p === 'small_fish') return isInsect || y === 'plankton';
+            if (p === 'dragonfly') return isInsect;
+            
+            return false;
+        };
+
+        let gameState = [null, null, null, null];
+        let currentFilter = 'all';
+
+        function renderBank() {
+            const bank = document.getElementById('bank');
+            bank.innerHTML = '';
+            
+            const filtered = organisms.filter(o => {
+                if(currentFilter === 'all') return true;
+                return o.type === currentFilter;
+            }).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+
+            filtered.forEach(org => {
+                const card = document.createElement('div');
+                card.className = 'organism-card bg-slate-50 p-2 rounded-xl shadow-sm border border-slate-200 w-20 h-24 flex flex-col items-center justify-center text-center hover:bg-white hover:shadow-md';
+                card.draggable = true;
+                card.dataset.id = org.id;
+                card.innerHTML = `<div class="text-3xl mb-1">${org.emoji}</div><div class="text-[9px] font-bold">${org.name}</div>`;
+                card.addEventListener('dragstart', e => {
+                    e.dataTransfer.setData('text/plain', org.id);
+                    card.classList.add('opacity-40');
+                });
+                card.addEventListener('dragend', () => card.classList.remove('opacity-40'));
+                
+                // Mobile Touch
+                card.addEventListener('touchstart', handleTouchStart, {passive: false});
+                card.addEventListener('touchmove', handleTouchMove, {passive: false});
+                card.addEventListener('touchend', handleTouchEnd);
+
+                bank.appendChild(card);
+            });
+        }
+
+        function filterBank(type) {
+            currentFilter = type;
+            renderBank();
+        }
+
+        const slots = document.querySelectorAll('.drop-zone');
+        slots.forEach(slot => {
+            slot.addEventListener('dragover', e => e.preventDefault());
+            slot.addEventListener('dragenter', () => slot.classList.add('active'));
+            slot.addEventListener('dragleave', () => slot.classList.remove('active'));
+            slot.addEventListener('drop', e => {
+                e.preventDefault();
+                slot.classList.remove('active');
+                const id = e.dataTransfer.getData('text/plain');
+                placeInSlot(id, slot);
+            });
+        });
+
+        function placeInSlot(id, slot) {
+            const org = organisms.find(o => o.id === id);
+            const idx = parseInt(slot.dataset.index);
+            gameState[idx] = org;
+            
+            slot.innerHTML = `
+                <div class="flex flex-col items-center animate-bounce">
+                    <div class="text-5xl mb-1">${org.emoji}</div>
+                    <div class="font-bold text-slate-700 text-[11px]">${org.name}</div>
+                    <button onclick="clearSlot(${idx})" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 text-[10px] shadow-md">✕</button>
+                </div>
+            `;
+            slot.classList.remove('bg-white');
+            slot.classList.add('bg-emerald-50', 'border-solid', 'border-emerald-500', 'shadow-md');
+            
+            if(idx === 3) document.getElementById('arrow-3').classList.remove('opacity-40');
+        }
+
+        window.clearSlot = (idx) => {
+            gameState[idx] = null;
+            const slot = document.getElementById(`slot-${idx}`);
+            let hint = "ลากวางที่นี่";
+            if(idx === 0) hint = "ลากพืชวางที่นี่";
+            slot.innerHTML = `<span class="text-slate-300 text-[10px] text-center px-2 italic">${hint}</span>`;
+            slot.className = 'drop-zone w-28 h-28 md:w-36 md:h-36 rounded-2xl flex items-center justify-center bg-white shadow-sm';
+            if(idx === 3) document.getElementById('arrow-3').classList.add('opacity-40');
+        };
+
+        // Touch logic for mobile
+        let touchTarget = null;
+        function handleTouchStart(e) {
+            touchTarget = e.target.closest('.organism-card');
+            touchTarget.style.position = 'fixed';
+            touchTarget.style.zIndex = '1000';
+            touchTarget.style.pointerEvents = 'none';
+        }
+        function handleTouchMove(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            touchTarget.style.left = (touch.clientX - 40) + 'px';
+            touchTarget.style.top = (touch.clientY - 40) + 'px';
+        }
+        function handleTouchEnd(e) {
+            const touch = e.changedTouches[0];
+            touchTarget.style.display = 'none';
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            touchTarget.style.display = 'flex';
+            touchTarget.style.position = 'static';
+            touchTarget.style.pointerEvents = 'auto';
+            const slot = target?.closest('.drop-zone');
+            if(slot) placeInSlot(touchTarget.dataset.id, slot);
+            touchTarget = null;
+        }
+
+        // Validation Logic
+        document.getElementById('checkBtn').addEventListener('click', () => {
+            if (!gameState[0] || !gameState[1] || !gameState[2]) {
+                showModal('⚠️ ข้อมูลไม่ครบ', 'อย่างน้อยต้องมี ผู้ผลิต และผู้บริโภค 2 ลำดับนะจ๊ะ', '🤔');
+                return;
+            }
+
+            // 1. Check Producer
+            if (gameState[0].type !== 'plant') {
+                showModal('🌱 เริ่มต้นผิดจุด', 'ห่วงโซ่อาหารต้องเริ่มจาก "ผู้ผลิต" (พืช) เสมอนะ เพราะพืชสร้างอาหารเองได้', '❌');
+                return;
+            }
+
+            // 2. Check connections
+            let chainLength = gameState[3] ? 4 : 3;
+            for (let i = 0; i < chainLength - 1; i++) {
+                if (!canEat(gameState[i+1], gameState[i])) {
+                    showModal('🍽️ กินกันไม่ได้นะ', `${gameState[i+1].name} ไม่ได้กิน ${gameState[i].name} เป็นอาหารนะ ลองสลับตำแหน่งหรือเปลี่ยนตัวดูใหม่สิ`, '😅');
+                    return;
+                }
+            }
+
+            // Success!
+            showModal('🎉 ยอดเยี่ยม!', `คุณสร้างห่วงโซ่อาหาร ${chainLength} ลำดับได้ถูกต้อง!<br>การถ่ายทอดพลังงานสมบูรณ์แบบ`, '🏆');
+            for(let i=0; i<4; i++) if(gameState[i]) document.getElementById(`slot-${i}`).classList.add('correct-slot');
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            for(let i=0; i<4; i++) clearSlot(i);
+        });
+
+        function showModal(title, text, icon) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-text').innerHTML = text;
+            document.getElementById('modal-icon').innerText = icon;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        document.getElementById('closeModal').addEventListener('click', () => {
+            document.getElementById('modal').classList.add('hidden');
+        });
+
+        window.onload = renderBank;
+    </script>
+</body>
+</html>
